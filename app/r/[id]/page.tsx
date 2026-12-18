@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getSupabase } from "@/lib/supabase";
 import type { PublicReportPayload } from "@/types/workload";
@@ -53,7 +54,7 @@ export default async function PublicReportPage({ params }: PageProps) {
 
   return (
     <main className="public-page">
-      <header className="site-header public-header"><a className="wordmark" href="/">meterline<span>.</span></a><span>Public cost report</span></header>
+      <header className="site-header public-header"><Link className="wordmark" href="/">meterline<span>.</span></Link><span>Public cost report</span></header>
       <section className="public-hero">
         <p className="eyebrow">LLM WORKLOAD REPORT</p>
         <h1>Spend less on the work your models already know how to do.</h1>
@@ -82,7 +83,7 @@ export default async function PublicReportPage({ params }: PageProps) {
         <ul>{results.assumptions.map((assumption) => <li key={assumption}>{assumption}</li>)}</ul>
         <p className="disclaimer">This is a model-based estimate, not a provider quote or a guarantee of output quality. Test candidate models on your own evaluation set before changing production traffic.</p>
       </section>
-      <footer className="site-footer"><a className="wordmark" href="/">meterline<span>.</span></a><span>Model costs should be explainable.</span></footer>
+      <footer className="site-footer"><Link className="wordmark" href="/">meterline<span>.</span></Link><span>Model costs should be explainable.</span></footer>
     </main>
   );
 }

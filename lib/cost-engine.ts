@@ -110,7 +110,6 @@ function calculateLine(line: WorkloadLine): LineResult {
   // If no quality-qualified option fits inside current spend, leave the current model in place.
   const recommended = affordableCandidates[0]?.model ?? currentModel;
 
-  const chosenTier = modelTier(recommended, line.taskType) ?? currentTier ?? "balanced";
   const afterDowngrade = estimateModelCost(recommended, line);
   const cachedCandidate = estimateModelCost(recommended, line, { useCache: true });
   const afterCache = cachedCandidate < afterDowngrade ? cachedCandidate : afterDowngrade;

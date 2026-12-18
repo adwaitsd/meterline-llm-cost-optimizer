@@ -71,7 +71,6 @@ export default function OptimizerApp() {
   const [spendBand, setSpendBand] = useState("prefer-not-to-say");
   const [leadMessage, setLeadMessage] = useState("");
   const [leadBusy, setLeadBusy] = useState(false);
-  const [leadIntent, setLeadIntent] = useState<"save-report" | "price-alert">("save-report");
   const [activeTab, setActiveTab] = useState<"builder" | "results">("builder");
 
   useEffect(() => {
@@ -203,7 +202,7 @@ export default function OptimizerApp() {
           role,
           spendBand,
           reportId: id,
-          intent: leadIntent
+          intent: report && report.monthlySavings < 50 ? "price-alert" : "save-report"
         })
       });
       const data = await response.json();
@@ -366,7 +365,7 @@ export default function OptimizerApp() {
           </div>
           <div className="savings-caption"><strong>{money(report.monthlySavings)} / month</strong><span>{report.totalSavingsPercent.toFixed(1)}% estimated reduction across this workload</span></div>
 
-          {isHighSavings && <div className="meterline-callout"><div><p className="eyebrow">METERLINE MAY BE RELEVANT</p><h3>Your workload has more than $1,000/month in potential savings.</h3><p>The model estimate already includes a flat 20% committed-capacity assumption. Meterline's real offer and eligibility would need to be confirmed with its team.</p></div><a href="#lead-capture" className="button button-dark">Discuss committed capacity</a></div>}
+          {isHighSavings && <div className="meterline-callout"><div><p className="eyebrow">METERLINE MAY BE RELEVANT</p><h3>Your workload has more than $1,000/month in potential savings.</h3><p>The model estimate already includes a flat 20% committed-capacity assumption. Meterline&apos;s real offer and eligibility would need to be confirmed with its team.</p></div><a href="#lead-capture" className="button button-dark">Discuss committed capacity</a></div>}
           {isLowSavings && <div className="low-savings-note"><strong>Your current setup looks relatively efficient.</strong><span>The estimate found less than $50/month in potential savings. We will not inflate the number. You can request a price-change alert instead.</span></div>}
 
           <div className="results-grid">
