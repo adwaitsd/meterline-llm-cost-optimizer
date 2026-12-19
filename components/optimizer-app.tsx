@@ -1,6 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  CustomCursor,
+  FaqAccordion,
+  FloatingJumpButton,
+  HoldToConfirmButton,
+  Magnetic,
+  ScrollProgressBar
+} from "@/components/motion-primitives";
 import { calculateReport } from "@/lib/cost-engine";
 import { MODEL_CATALOG, PRICING_CHECKED } from "@/lib/pricing";
 import type { CostReport, Provider, TaskType, WorkloadLine } from "@/types/workload";
@@ -72,6 +80,8 @@ export default function OptimizerApp() {
   const [leadMessage, setLeadMessage] = useState("");
   const [leadBusy, setLeadBusy] = useState(false);
   const [activeTab, setActiveTab] = useState<"builder" | "results">("builder");
+  const [isScrolled, setIsScrolled] = useState(false);
+  const [reportLoading, setReportLoading] = useState(false);
 
   useEffect(() => {
     try {
@@ -87,6 +97,34 @@ export default function OptimizerApp() {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(lines));
   }, [lines]);
+
+  useEffect(() => {
+    const onScroll = () => setIsScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    const els = document.querySelectorAll<HTMLElement>(".reveal");
+    if (!("IntersectionObserver" in window)) {
+      els.forEach((el) => el.classList.add("is-visible"));
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-visible");
+            observer.unobserve(entry.target);
+          }
+        }
+      },
+      { threshold: 0.08, rootMargin: "0px 0px -30px 0px" }
+    );
+    els.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [report, lines.length]);
 
   const totalRequests = useMemo(() => lines.reduce((sum, line) => sum + line.requestsPerMonth, 0), [lines]);
 
@@ -148,15 +186,28 @@ export default function OptimizerApp() {
   function handleCalculate() {
     try {
       const nextReport = calculateReport(lines);
-      setReport(nextReport);
+      setReportLoading(true);
       setActiveTab("results");
       setReportId("");
       setReportUrl("");
       setLeadMessage("");
-      setTimeout(() => document.getElementById("results")?.scrollIntoView({ behavior: "smooth", block: "start" }), 20);
+      setTimeout(() => {
+        setReport(nextReport);
+        setReportLoading(false);
+        setTimeout(() => document.getElementById("results")?.scrollIntoView({ behavior: "smooth", block: "start" }), 20);
+      }, 260);
     } catch (error) {
+      setReportLoading(false);
       setIntakeMessage(error instanceof Error ? error.message : "Check the workload values.");
     }
+  }
+
+  function handleResetWorkloads() {
+    setLines([INITIAL_LINE]);
+    setReport(null);
+    setReportId("");
+    setReportUrl("");
+    setIntakeMessage("Workloads reset to the default example.");
   }
 
   async function ensureShareableReport(): Promise<string> {
@@ -236,27 +287,38 @@ export default function OptimizerApp() {
   const largestLever = Math.max(1, ...leverRows.map((row) => row.value));
 
   return (
-    <main>
-      <header className="site-header">
+    <main className="page-shell">
+      <ScrollProgressBar />
+      <CustomCursor />
+      <FloatingJumpButton hasReport={Boolean(report)} />
+
+      <div className="animated-bg" aria-hidden="true" />
+
+      <header className={`site-header ${isScrolled ? "is-scrolled" : ""}`}>
         <a className="wordmark" href="#top" aria-label="Meterline home">meterline<span>.</span></a>
         <nav aria-label="Main navigation">
           <a href="#how-it-works">How it works</a>
           <a href="#pricing-notes">Pricing notes</a>
-          <a href="#builder" className="nav-cta">Run an estimate</a>
+          <a href="#faq">FAQ</a>
+          <Magnetic strength={0.18}>
+            <a href="#builder" className="nav-cta">Run an estimate</a>
+          </Magnetic>
         </nav>
       </header>
 
       <section className="hero" id="top">
         <div className="hero-copy">
-          <p className="eyebrow">A PRACTICAL LLM SPEND AUDIT</p>
-          <h1>Stop sending every request to your most expensive model.</h1>
-          <p className="hero-lede">Map your workload, compare current model prices, and see what caching, batch processing and smarter routing could change.</p>
-          <div className="hero-actions">
-            <a className="button button-dark" href="#builder">Analyse my workload</a>
+          <p className="eyebrow hero-reveal" style={{ animationDelay: "40ms" }}>A PRACTICAL LLM SPEND AUDIT</p>
+          <h1 className="hero-reveal" style={{ animationDelay: "110ms" }}>Stop sending every request to your most expensive model.</h1>
+          <p className="hero-lede hero-reveal" style={{ animationDelay: "180ms" }}>Map your workload, compare current model prices, and see what caching, batch processing and smarter routing could change.</p>
+          <div className="hero-actions hero-reveal" style={{ animationDelay: "250ms" }}>
+            <Magnetic>
+              <a className="button button-dark" href="#builder">Analyse my workload</a>
+            </Magnetic>
             <span className="quiet-note">No account required to calculate</span>
           </div>
         </div>
-        <div className="hero-aside" aria-label="Product summary">
+        <div className="hero-aside hero-reveal" style={{ animationDelay: "200ms" }} aria-label="Product summary">
           <div className="aside-rule" />
           <p className="aside-label">THE QUESTION</p>
           <p className="aside-question">Which model can do this job well enough, at a lower cost?</p>
@@ -296,7 +358,10 @@ export default function OptimizerApp() {
 
             <div className="workload-heading">
               <div><p className="eyebrow">WORKLOAD LINES</p><h3>{lines.length} of 8 configured</h3></div>
-              <button type="button" className="text-button" onClick={handleAddLine} disabled={lines.length >= 8}>+ Add workload line</button>
+              <div className="workload-actions">
+                <HoldToConfirmButton label="Reset" holdingLabel="Keep holding…" onConfirm={handleResetWorkloads} />
+                <button type="button" className="text-button" onClick={handleAddLine} disabled={lines.length >= 8}>+ Add workload line</button>
+              </div>
             </div>
 
             {lines.map((line, index) => (
@@ -353,15 +418,27 @@ export default function OptimizerApp() {
         </div>
       </section>
 
-      {report && (
-        <section className="results-section" id="results">
+      {reportLoading && (
+        <section className="results-section skeleton-section" aria-label="Calculating report">
+          <div className="skeleton-line skeleton-sm" />
+          <div className="skeleton-line skeleton-lg" />
+          <div className="skeleton-grid">
+            <div className="skeleton-card" />
+            <div className="skeleton-card" />
+            <div className="skeleton-card" />
+          </div>
+        </section>
+      )}
+
+      {report && !reportLoading && (
+        <section className="results-section reveal is-visible" id="results">
           <div className="results-topline"><p className="eyebrow">02 / YOUR COST REPORT</p><span>Estimate generated from {lines.length} workload line(s)</span></div>
-          <div className="results-heading"><div><h2>Your optimisation picture.</h2><p>Review each recommendation and validate model quality before you route production traffic.</p></div><div className="tab-switch"><button className={activeTab === "results" ? "active" : ""} onClick={() => setActiveTab("results")}>Results</button><button className={activeTab === "builder" ? "active" : ""} onClick={() => { setActiveTab("builder"); document.getElementById("builder")?.scrollIntoView({ behavior: "smooth" }); }}>Edit workload</button></div></div>
+          <div className="results-heading"><div><h2>Your optimisation picture.</h2><p>Review each recommendation and validate model quality before you route production traffic.</p></div><div className="tab-switch" data-active={activeTab}><span className="tab-pill" aria-hidden="true" /><button className={activeTab === "results" ? "active" : ""} onClick={() => setActiveTab("results")}>Results</button><button className={activeTab === "builder" ? "active" : ""} onClick={() => { setActiveTab("builder"); document.getElementById("builder")?.scrollIntoView({ behavior: "smooth" }); }}>Edit workload</button></div></div>
 
           <div className="report-metrics">
-            <div><span>Current monthly spend</span><strong>{money(report.currentMonthlySpend)}</strong></div>
-            <div><span>Optimised monthly spend</span><strong>{money(report.optimisedMonthlySpend)}</strong></div>
-            <div><span>Annual savings potential</span><strong className="accent-text">{money(report.annualSavings)}</strong></div>
+            <div className="tilt-card" data-spotlight="true"><span>Current monthly spend</span><strong>{money(report.currentMonthlySpend)}</strong></div>
+            <div className="tilt-card" data-spotlight="true"><span>Optimised monthly spend</span><strong>{money(report.optimisedMonthlySpend)}</strong></div>
+            <div className="tilt-card" data-spotlight="true"><span>Annual savings potential</span><strong className="accent-text">{money(report.annualSavings)}</strong></div>
           </div>
           <div className="savings-caption"><strong>{money(report.monthlySavings)} / month</strong><span>{report.totalSavingsPercent.toFixed(1)}% estimated reduction across this workload</span></div>
 
@@ -412,7 +489,34 @@ export default function OptimizerApp() {
         </section>
       )}
 
-      <section className="pricing-notes-section" id="pricing-notes-start">
+      <section className="faq-section reveal" id="faq">
+        <div>
+          <p className="eyebrow">FREQUENTLY ASKED</p>
+          <h2>How the numbers are built.</h2>
+        </div>
+        <FaqAccordion
+          items={[
+            {
+              q: "Does the cost calculator use an LLM?",
+              a: "No. Every cost calculation, caching discount, batch discount, and routing estimate is deterministic TypeScript maths using published provider rate cards."
+            },
+            {
+              q: "Are my prompts or API keys sent anywhere?",
+              a: "No API keys are requested or stored. Plain-English intake is optional, and your workload lines stay in your browser unless you explicitly create a public report link."
+            },
+            {
+              q: "How accurate are the quality tier recommendations?",
+              a: "Quality tiers are screening heuristics based on provider documentation and public benchmarks. Always validate a candidate model on your own evaluation set before switching production traffic."
+            },
+            {
+              q: "What is included in committed capacity?",
+              a: "When monthly savings exceed $1,000, the estimate surfaces a 20% committed-capacity assumption as an illustrative benchmark to confirm directly with providers or Meterline."
+            }
+          ]}
+        />
+      </section>
+
+      <section className="pricing-notes-section reveal" id="pricing-notes-start">
         <div><p className="eyebrow">PRICE COVERAGE</p><h2>Six providers. One comparable view.</h2><p>Prices are loaded from provider rate cards and model documentation. The catalog contains 19 priced model or mode options across six providers.</p></div>
         <div className="provider-list">{PROVIDERS.map((provider) => <span key={provider}>{provider}</span>)}</div>
       </section>
