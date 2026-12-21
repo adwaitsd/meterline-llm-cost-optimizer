@@ -2,9 +2,9 @@
 
 ## Hero
 
-**Headline:** Stop Overpaying for Everyday LLM Requests
+**Headline:** Elevate Your LLM Economics
 
-**Subheadline:** Map your API workload, compare current model prices, and estimate savings from model choice, caching, batch processing and routing.
+**Subheadline:** Make an impact through deterministic and transparent LLM cost optimisation.
 
 **Primary CTA:** Analyse my workload
 

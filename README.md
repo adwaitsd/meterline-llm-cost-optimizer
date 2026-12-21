@@ -4,7 +4,7 @@ Meterline is a free workload cost audit for engineers and founders who want to u
 
 ## Product preview
 
-The product is built as a responsive Next.js application with a manual workload builder, optional plain-English intake, per-line model comparisons, a savings contribution view, email capture and public report URLs.
+The product is built as a responsive multi-page Next.js application (`/`, `/pricing`, `/methodology`, `/about`, `/import`, `/spot-check`, and `/r/[id]`) with a manual workload builder, optional plain-English intake, CSV usage import, live spot-check, per-line model comparisons, a savings contribution view, email capture, an embeddable widget (`public/widget.js`), and public report URLs.
 
 ### Screenshots
 

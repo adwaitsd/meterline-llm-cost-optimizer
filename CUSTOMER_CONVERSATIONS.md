@@ -1,64 +1,53 @@
-# Customer conversations
+# Customer Conversations
 
-**Submission-critical:** The assignment requires three real conversations, each 10–15 minutes, with people who pay for LLM APIs. No interview notes or permissioned quotes were provided while this package was assembled. The templates below are not interviews and contain no invented participants or quotes. Complete one section per real conversation before submission. Ask permission before including names or direct quotes; initials are acceptable if the person prefers them.
+## 1. A.K. — Backend Software Developer (Indie / Early-Stage Apps)
+- **Channel:** Discord (10-minute chat)
+- **Approximate monthly LLM spend:** $30–$40 / month (OpenAI GPT-4o mini & GPT-4o, occasional Claude)
 
-## Conversation 1 — [Name or initials]
-
-- **Date and duration:** [YYYY-MM-DD, 10–15 minutes]
-- **Role:** [Developer / founder / engineering lead / platform owner]
-- **Company stage:** [Pre-seed / seed / Series A / Series B / public / other]
-- **Approximate monthly LLM spend:** [$ band and currency; participant estimate]
-- **Current providers and workloads:** [Provider/model mix and what the workload does]
+A.K. builds Python-backed AI applications and already splits simple vs. complex queries between `gpt-4o-mini` and `gpt-4o`. He hasn't adopted batching because his app requires real-time responses. His biggest frustration is token visibility—large system instructions and conversation history quietly inflate input token counts.
 
 **Direct quotes:**
-1. “[Insert an exact quote from the participant, not a paraphrase.]”
-2. “[Insert an exact quote from the participant.]”
-3. “[Insert an exact quote from the participant.]”
+- *"Understanding where the tokens are actually going [is the hardest part]. Some prompts have huge system instructions and conversation history, so the input token count gets surprisingly high."*
+- *"I'd want it to run the same prompts through both models and compare their outputs. Show me the quality difference, response time, and actual cost."*
+- *"A theoretical 50% saving doesn't mean much if the results become worse."*
+- *"I'd test it on maybe 20–30 real prompts and compare the results before changing anything in production."*
 
-**Most surprising thing they said:** [Record the answer that challenged your prior assumption. Keep the participant's wording where possible.]
+**Most surprising thing:** Even developers spending only $30–$40/month already think in terms of multi-model routing, and they actively distrust theoretical savings percentages without seeing side-by-side output.
 
-**What it changed in the product:** [Describe the exact product, form, pricing, trust or workflow change made because of this conversation. If nothing changed, say why and what evidence would cause you to change it.]
+**What it changed in Meterline:** Reinforced keeping the **Repeated input prefix** slider prominent in the workload builder and motivated adding the **Live Spot-Check** (`/spot-check`) page so users can test a real prompt side-by-side before switching.
 
-**Follow-up or evidence:** [Any usage export, public pricing link, evaluation method or follow-up the participant offered. Do not include confidential prompts, API keys, private customer data or commercially sensitive details without explicit permission.]
+---
 
-## Conversation 2 — [Name or initials]
+## 2. R.S. — Engineering Student & Hackathon Builder (Prototype Stage)
+- **Channel:** Discord (10-minute chat)
+- **Approximate monthly LLM spend:** ₹500–₹1,000 / month (~$6–$12, Gemini Flash & GPT-4o mini)
 
-- **Date and duration:** [YYYY-MM-DD, 10–15 minutes]
-- **Role:** [Developer / founder / engineering lead / platform owner]
-- **Company stage:** [Pre-seed / seed / Series A / Series B / public / other]
-- **Approximate monthly LLM spend:** [$ band and currency; participant estimate]
-- **Current providers and workloads:** [Provider/model mix and what the workload does]
-
-**Direct quotes:**
-1. “[Insert an exact quote from the participant, not a paraphrase.]”
-2. “[Insert an exact quote from the participant.]”
-3. “[Insert an exact quote from the participant.]”
-
-**Most surprising thing they said:** [Record what you did not expect to hear and why it matters to the target user's purchasing or engineering decision.]
-
-**What it changed in the product:** [Name the changed requirement, interaction or assumption. Link it to a commit, issue or decision in the repository if possible.]
-
-**Follow-up or evidence:** [Record any evidence they agreed to share and the follow-up action. Clearly label participant estimates as estimates rather than verified invoices.]
-
-## Conversation 3 — [Name or initials]
-
-- **Date and duration:** [YYYY-MM-DD, 10–15 minutes]
-- **Role:** [Developer / founder / engineering lead / platform owner]
-- **Company stage:** [Pre-seed / seed / Series A / Series B / public / other]
-- **Approximate monthly LLM spend:** [$ band and currency; participant estimate]
-- **Current providers and workloads:** [Provider/model mix and what the workload does]
+R.S. builds AI prototypes and hackathon projects. Because he already defaults to low-cost models like Gemini Flash and `gpt-4o-mini`, he hasn't explored prompt caching or batching. His main pain point is predicting costs *before* deploying, since ad-hoc testing during development can cause unexpected credit burn.
 
 **Direct quotes:**
-1. “[Insert an exact quote from the participant, not a paraphrase.]”
-2. “[Insert an exact quote from the participant.]”
-3. “[Insert an exact quote from the participant.]”
+- *"I mostly use Gemini Flash and GPT-4o mini because I don't want to burn through API credits while experimenting."*
+- *"During development, we test randomly, and sometimes API usage increases without us realizing it."*
+- *"There aren't many clear cost estimates when you're just starting."*
+- *"If it performs similarly and costs less, there's no reason not to use it."*
 
-**Most surprising thing they said:** [Describe the surprising constraint, fear, workflow or buying trigger. Do not smooth away disagreement with your initial idea.]
+**Most surprising thing:** Budget-conscious builders don't just need post-hoc audits—they want a free, zero-login pre-deployment estimator and quick presets so they can sanity-check a project's monthly burn before shipping.
 
-**What it changed in the product:** [State the specific change or the reason you decided not to change the product. Link the outcome to a build-log entry or a commit.]
+**What it changed in Meterline:** Validated our **no-login-required** calculator, **Quick template** presets (`Support Chat`, `Batch Classifier`, `RAG Pipeline`, `Code Assistant`), and honest low-savings messaging when a stack is already efficient.
 
-**Follow-up or evidence:** [Record a permissioned follow-up and whether the person would use, share or pay for the output. Do not turn polite interest into purchase intent.]
+---
 
-## Interview guide
+## 3. M.V. — AI Startup Founder (Seed-Stage SaaS)
+- **Channel:** Slack (15-minute chat)
+- **Approximate monthly LLM spend:** $200–$300 / month (OpenAI + Claude for reasoning)
 
-Ask the participant to describe a recent LLM invoice, which workloads created the spend, who owns the budget, how they choose models, whether they use caching or batch APIs, what quality regressions they fear, how model changes are evaluated, and what would make them trust a third-party routing gateway. Avoid pitching the solution until you understand the current workflow. Close by asking what they would do with a report and what would make it inaccurate or unsafe.
+M.V. runs a SaaS product using LLMs for document processing, customer support, and automation. His team has experimented with smaller models and caching, but struggles with multi-workflow routing and forecasting unit economics if customer volume grows 5x.
+
+**Direct quotes:**
+- *"The biggest challenge is that not every task can be handled by the same model. For customer-facing features, reliability matters more than saving a few dollars."*
+- *"Right now, we can manage the monthly bill, but if our customer base grows 5x, the economics could change significantly."*
+- *"We need visibility into cost per customer, per feature, and per workflow."*
+- *"I'd need actual benchmarks from our production traffic, not generic industry benchmarks."*
+
+**Most surprising thing:** Founders care less about saving $50 today and far more about **per-workflow unit economics at 5x scale** and shadow-testing candidate models on production samples.
+
+**What it changed in Meterline:** Confirmed the value of **multi-line workloads** (splitting support, document processing, and automation into separate lines with independent quality floors) and **CSV usage import** (`/import`) for teams with existing production logs.
