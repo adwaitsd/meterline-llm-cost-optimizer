@@ -1,6 +1,47 @@
 "use client";
 
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+
+export function ScrollRevealObserver() {
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const targets = document.querySelectorAll<HTMLElement>(
+      "main > section:not(.hero-band), .advisory-card, .distinction-item, .slideshow-card, .faq-item, .intake-panel, .workload-card, .result-panel, .line-result, .alternatives-table-wrap, footer"
+    );
+
+    if (!("IntersectionObserver" in window)) {
+      targets.forEach((el) => el.classList.add("is-visible"));
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-visible");
+            observer.unobserve(entry.target);
+          }
+        }
+      },
+      { threshold: 0.06, rootMargin: "0px 0px -24px 0px" }
+    );
+
+    targets.forEach((el, idx) => {
+      el.classList.add("reveal");
+      el.style.transitionDelay = `${Math.min((idx % 4) * 55, 165)}ms`;
+      observer.observe(el);
+    });
+
+    return () => observer.disconnect();
+  }, [pathname]);
+
+  return null;
+}
 
 /**
  * Thin hairline scroll progress bar fixed to the top of the viewport.

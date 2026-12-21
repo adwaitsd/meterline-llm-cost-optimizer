@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import {
-  CustomCursor,
-  FaqAccordion,
   FloatingJumpButton,
   HoldToConfirmButton,
   Magnetic,
   ScrollProgressBar
 } from "@/components/motion-primitives";
+import { SiteHeader } from "@/components/site-header";
 import { calculateReport } from "@/lib/cost-engine";
 import { MODEL_CATALOG, PRICING_CHECKED } from "@/lib/pricing";
 import type { CostReport, Provider, TaskType, WorkloadLine } from "@/types/workload";
@@ -22,6 +22,63 @@ const TASKS: Array<{ value: TaskType; label: string }> = [
   { value: "code", label: "Code generation" },
   { value: "rag", label: "RAG / Q&A" },
   { value: "agentic", label: "Agentic / multi-step" }
+];
+
+const QUALITY_OPTIONS: Array<{ value: WorkloadLine["qualityRequirement"]; label: string }> = [
+  { value: "frontier", label: "Must stay frontier" },
+  { value: "balanced", label: "Good enough is fine" },
+  { value: "cheapest", label: "Cheapest that works" }
+];
+
+const WORKLOAD_TEMPLATES: Array<{ label: string; patch: Partial<WorkloadLine> }> = [
+  {
+    label: "Support Chat",
+    patch: { name: "Support assistant", taskType: "chat", qualityRequirement: "balanced", requestsPerMonth: 40_000, inputTokens: 1_800, outputTokens: 320, repeatedPrefixShare: 0.55, batchEligibleShare: 0.3 }
+  },
+  {
+    label: "Batch Classifier",
+    patch: { name: "Batch classifier", taskType: "classification", qualityRequirement: "cheapest", requestsPerMonth: 120_000, inputTokens: 600, outputTokens: 80, repeatedPrefixShare: 0.25, batchEligibleShare: 0.9 }
+  },
+  {
+    label: "RAG Pipeline",
+    patch: { name: "RAG Q&A", taskType: "rag", qualityRequirement: "balanced", requestsPerMonth: 25_000, inputTokens: 4_500, outputTokens: 450, repeatedPrefixShare: 0.65, batchEligibleShare: 0.15 }
+  },
+  {
+    label: "Code Assistant",
+    patch: { name: "Code assistant", taskType: "code", qualityRequirement: "frontier", requestsPerMonth: 15_000, inputTokens: 3_200, outputTokens: 900, repeatedPrefixShare: 0.45, batchEligibleShare: 0.1 }
+  }
+];
+
+const REQUEST_PRESETS = [
+  { label: "10k", value: 10_000 },
+  { label: "40k", value: 40_000 },
+  { label: "100k", value: 100_000 },
+  { label: "500k", value: 500_000 }
+];
+
+const INPUT_TOKEN_PRESETS = [
+  { label: "500", value: 500 },
+  { label: "1.8k", value: 1_800 },
+  { label: "4k", value: 4_000 },
+  { label: "16k", value: 16_000 }
+];
+
+const AUDIT_SLIDES = [
+  {
+    quote: "Moving our 40k/mo support assistant from a frontier model to a balanced tier with 55% prefix caching cut monthly spend by 62% without hurting CSAT.",
+    author: "Support Engineering Lead",
+    meta: "40,000 req/mo · Chat Assistant"
+  },
+  {
+    quote: "Shifting overnight document classification to a batch API and right-sizing the model saved $1,420/month on a single pipeline.",
+    author: "Data Platform Team",
+    meta: "120,000 req/mo · Batch Classifier"
+  },
+  {
+    quote: "Routing simple RAG lookups to a lighter model while keeping complex queries on frontier gave us predictable unit economics.",
+    author: "AI Product Manager",
+    meta: "25,000 req/mo · RAG Pipeline"
+  }
 ];
 
 const INITIAL_LINE: WorkloadLine = {
@@ -82,6 +139,12 @@ export default function OptimizerApp() {
   const [activeTab, setActiveTab] = useState<"builder" | "results">("builder");
   const [isScrolled, setIsScrolled] = useState(false);
   const [reportLoading, setReportLoading] = useState(false);
+  const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
+  const [slideIndex, setSlideIndex] = useState(0);
+  const [heroHover, setHeroHover] = useState(false);
+  const [heroHold, setHeroHold] = useState(false);
+  const [heroLocked, setHeroLocked] = useState(false);
+  const heroTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     try {
@@ -289,45 +352,84 @@ export default function OptimizerApp() {
   return (
     <main className="page-shell">
       <ScrollProgressBar />
-      <CustomCursor />
       <FloatingJumpButton hasReport={Boolean(report)} />
 
       <div className="animated-bg" aria-hidden="true" />
 
-      <header className={`site-header ${isScrolled ? "is-scrolled" : ""}`}>
-        <a className="wordmark" href="#top" aria-label="Meterline home">meterline<span>.</span></a>
-        <nav aria-label="Main navigation">
-          <a href="#how-it-works">How it works</a>
-          <a href="#pricing-notes">Pricing notes</a>
-          <a href="#faq">FAQ</a>
-          <Magnetic strength={0.18}>
-            <a href="#builder" className="nav-cta">Run an estimate</a>
-          </Magnetic>
-        </nav>
-      </header>
+      <SiteHeader />
 
-      <section className="hero" id="top">
-        <div className="hero-copy">
-          <p className="eyebrow hero-reveal" style={{ animationDelay: "40ms" }}>A PRACTICAL LLM SPEND AUDIT</p>
-          <h1 className="hero-reveal" style={{ animationDelay: "110ms" }}>Stop sending every request to your most expensive model.</h1>
-          <p className="hero-lede hero-reveal" style={{ animationDelay: "180ms" }}>Map your workload, compare current model prices, and see what caching, batch processing and smarter routing could change.</p>
-          <div className="hero-actions hero-reveal" style={{ animationDelay: "250ms" }}>
+      <section
+        className={`hero-band hero-centered ${heroHover ? "is-hovering" : ""} ${heroHold || heroLocked ? "is-holding" : ""}`}
+        id="top"
+        onPointerEnter={() => setHeroHover(true)}
+        onPointerLeave={() => {
+          setHeroHover(false);
+          setHeroHold(false);
+          if (heroTimerRef.current !== null) {
+            clearTimeout(heroTimerRef.current);
+            heroTimerRef.current = null;
+          }
+        }}
+        onPointerDown={(e) => {
+          if ((e.target as HTMLElement).closest("a, button")) return;
+          setHeroHold(true);
+          setHeroLocked(true);
+        }}
+        onPointerUp={() => {
+          setHeroHold(false);
+          if (heroTimerRef.current !== null) {
+            clearTimeout(heroTimerRef.current);
+            heroTimerRef.current = null;
+          }
+        }}
+        onPointerCancel={() => {
+          setHeroHold(false);
+          if (heroTimerRef.current !== null) {
+            clearTimeout(heroTimerRef.current);
+            heroTimerRef.current = null;
+          }
+        }}
+        onPointerMove={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          e.currentTarget.style.setProperty("--hx", `${e.clientX - rect.left}px`);
+          e.currentTarget.style.setProperty("--hy", `${e.clientY - rect.top}px`);
+        }}
+      >
+        <div className="hero-bg-image" aria-hidden="true" />
+        <div className="hero-centered-inner">
+          <p className="hero-tagline hero-reveal" style={{ animationDelay: "40ms" }}>Make an impact through deterministic and transparent LLM cost optimisation.</p>
+          <h1 className="hero-reveal" style={{ animationDelay: "110ms" }}>Elevate Your LLM Economics</h1>
+          <div className="hero-actions hero-reveal" style={{ animationDelay: "190ms" }}>
             <Magnetic>
-              <a className="button button-dark" href="#builder">Analyse my workload</a>
+              <a className="button button-outline" href="#builder">Analyse my workload</a>
             </Magnetic>
-            <span className="quiet-note">No account required to calculate</span>
           </div>
-        </div>
-        <div className="hero-aside hero-reveal" style={{ animationDelay: "200ms" }} aria-label="Product summary">
-          <div className="aside-rule" />
-          <p className="aside-label">THE QUESTION</p>
-          <p className="aside-question">Which model can do this job well enough, at a lower cost?</p>
-          <p className="aside-footnote">A deterministic estimate with price sources and assumptions visible.</p>
         </div>
       </section>
 
-      <section className="trust-strip" aria-label="Product principles">
-        <span>Published API pricing</span><span>Deterministic cost maths</span><span>Manual entry always available</span><span>Shareable reports</span>
+      <section className="advisory-band reveal" id="levers">
+        <div className="band-header">
+          <p className="eyebrow">WHAT WE OFFER</p>
+          <h2>Precision in every token.</h2>
+        </div>
+        <div className="four-col-grid">
+          <div className="advisory-card" data-spotlight="true">
+            <h3>Model Right-Sizing</h3>
+            <p>Match each workload to the lowest-cost model that still clears your quality floor for that task type.</p>
+          </div>
+          <div className="advisory-card" data-spotlight="true">
+            <h3>Prompt Caching</h3>
+            <p>Apply provider cache-read discounts to repeated system prompts and shared context prefixes.</p>
+          </div>
+          <div className="advisory-card" data-spotlight="true">
+            <h3>Batch Processing</h3>
+            <p>Shift 24-hour-tolerant traffic to eligible batch APIs for immediate 50% rate reductions.</p>
+          </div>
+          <div className="advisory-card" data-spotlight="true">
+            <h3>Smart Routing</h3>
+            <p>Route simpler queries to lighter models while reserving frontier capacity for complex tasks.</p>
+          </div>
+        </div>
       </section>
 
       <section className="builder-section" id="builder">
@@ -364,37 +466,158 @@ export default function OptimizerApp() {
               </div>
             </div>
 
-            {lines.map((line, index) => (
-              <article className="workload-card" key={line.id}>
-                <div className="workload-card-top">
-                  <div className="workload-index">0{index + 1}</div>
-                  <div className="workload-title"><label htmlFor={`name-${line.id}`}>Workload name</label><input id={`name-${line.id}`} value={line.name} onChange={(event) => updateLine(line.id, { name: event.target.value })} maxLength={100} /></div>
-                  {lines.length > 1 && <button type="button" className="remove-button" onClick={() => handleRemoveLine(line.id)} aria-label={`Remove ${line.name}`}>Remove</button>}
-                </div>
-                <div className="form-grid form-grid-model">
-                  <div className="field"><label htmlFor={`provider-${line.id}`}>Provider</label><select id={`provider-${line.id}`} value={line.provider} onChange={(event) => {
-                    const provider = event.target.value as Provider;
-                    const nextModel = MODEL_CATALOG.find((model) => model.provider === provider);
-                    if (nextModel) updateLine(line.id, { provider, modelId: nextModel.id });
-                  }}>{PROVIDERS.map((provider) => <option key={provider} value={provider}>{provider}</option>)}</select></div>
-                  <div className="field field-wide"><label htmlFor={`model-${line.id}`}>Current model</label><select id={`model-${line.id}`} value={line.modelId} onChange={(event) => handleModelChange(line, event.target.value)}>{MODEL_CATALOG.filter((model) => model.provider === line.provider).map((model) => <option key={model.id} value={model.id}>{model.name}</option>)}</select></div>
-                </div>
-                <div className="form-grid form-grid-numbers">
-                  <div className="field"><label htmlFor={`requests-${line.id}`}>Requests / month</label><input id={`requests-${line.id}`} type="number" min="1" step="1" value={line.requestsPerMonth} onChange={(event) => updateLine(line.id, { requestsPerMonth: Math.max(1, Number(event.target.value) || 1) })} /></div>
-                  <div className="field"><label htmlFor={`input-${line.id}`}>Input tokens / request</label><input id={`input-${line.id}`} type="number" min="1" step="1" value={line.inputTokens} onChange={(event) => updateLine(line.id, { inputTokens: Math.max(1, Number(event.target.value) || 1) })} /></div>
-                  <div className="field"><label htmlFor={`output-${line.id}`}>Output tokens / request</label><input id={`output-${line.id}`} type="number" min="1" step="1" value={line.outputTokens} onChange={(event) => updateLine(line.id, { outputTokens: Math.max(1, Number(event.target.value) || 1) })} /></div>
-                </div>
-                <div className="form-grid form-grid-context">
-                  <div className="field"><label htmlFor={`task-${line.id}`}>Task type</label><select id={`task-${line.id}`} value={line.taskType} onChange={(event) => updateLine(line.id, { taskType: event.target.value as TaskType })}>{TASKS.map((task) => <option key={task.value} value={task.value}>{task.label}</option>)}</select></div>
-                  <div className="field"><label htmlFor={`quality-${line.id}`}>Quality requirement</label><select id={`quality-${line.id}`} value={line.qualityRequirement} onChange={(event) => updateLine(line.id, { qualityRequirement: event.target.value as WorkloadLine["qualityRequirement"] })}><option value="frontier">Must stay frontier</option><option value="balanced">Good enough is fine</option><option value="cheapest">Cheapest that works</option></select></div>
-                </div>
-                <div className="range-grid">
-                  <div className="range-field"><div className="range-label"><label htmlFor={`prefix-${line.id}`}>Repeated input prefix</label><strong>{percent(line.repeatedPrefixShare)}</strong></div><input id={`prefix-${line.id}`} type="range" min="0" max="100" step="5" value={Math.round(line.repeatedPrefixShare * 100)} onChange={(event) => updateLine(line.id, { repeatedPrefixShare: Number(event.target.value) / 100 })} /><small>System prompt or shared context repeated across requests.</small></div>
-                  <div className="range-field"><div className="range-label"><label htmlFor={`batch-${line.id}`}>Can wait up to 24 hours</label><strong>{percent(line.batchEligibleShare)}</strong></div><input id={`batch-${line.id}`} type="range" min="0" max="100" step="5" value={Math.round(line.batchEligibleShare * 100)} onChange={(event) => updateLine(line.id, { batchEligibleShare: Number(event.target.value) / 100 })} /><small>Traffic that can be sent through an eligible batch API.</small></div>
-                </div>
-                {line.inferredFields && line.inferredFields.length > 0 && <p className="inferred-note">AI-inferred fields: {line.inferredFields.join(", ")}. Review and edit them before calculating.</p>}
-              </article>
-            ))}
+            {lines.map((line, index) => {
+              const isCollapsed = Boolean(collapsedIds[line.id]);
+              const currentModelName = MODEL_CATALOG.find((m) => m.id === line.modelId)?.name ?? line.modelId;
+              const prefixPct = Math.round(line.repeatedPrefixShare * 100);
+              const batchPct = Math.round(line.batchEligibleShare * 100);
+              return (
+                <article className={`workload-card ${isCollapsed ? "is-collapsed" : ""}`} key={line.id} data-spotlight="true">
+                  <div className="workload-card-top">
+                    <div className="workload-index">0{index + 1}</div>
+                    <div className="workload-title">
+                      <label htmlFor={`name-${line.id}`}>Workload name</label>
+                      <input id={`name-${line.id}`} value={line.name} onChange={(event) => updateLine(line.id, { name: event.target.value })} maxLength={100} />
+                      {isCollapsed && (
+                        <p className="workload-summary">
+                          {line.provider} · {currentModelName} · {line.requestsPerMonth.toLocaleString("en-US")} req/mo
+                        </p>
+                      )}
+                    </div>
+                    <div className="workload-card-controls">
+                      <button
+                        type="button"
+                        className="collapse-button"
+                        aria-expanded={!isCollapsed}
+                        onClick={() => setCollapsedIds((prev) => ({ ...prev, [line.id]: !prev[line.id] }))}
+                      >
+                        {isCollapsed ? "Expand" : "Collapse"}
+                      </button>
+                      {lines.length > 1 && <button type="button" className="remove-button" onClick={() => handleRemoveLine(line.id)} aria-label={`Remove ${line.name}`}>Remove</button>}
+                    </div>
+                  </div>
+
+                  <div className="workload-body">
+                    <div className="workload-body-inner">
+                      <div className="template-bar">
+                        <span className="template-label">Quick template:</span>
+                        <div className="chip-row">
+                          {WORKLOAD_TEMPLATES.map((tpl) => (
+                            <button
+                              key={tpl.label}
+                              type="button"
+                              className="chip-button"
+                              onClick={() => updateLine(line.id, tpl.patch)}
+                            >
+                              {tpl.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="field">
+                        <label>Provider</label>
+                        <div className="pill-group" role="group" aria-label="Provider">
+                          {PROVIDERS.map((provider) => (
+                            <button
+                              key={provider}
+                              type="button"
+                              className={`pill-option ${line.provider === provider ? "is-active" : ""}`}
+                              onClick={() => {
+                                const nextModel = MODEL_CATALOG.find((model) => model.provider === provider);
+                                if (nextModel) updateLine(line.id, { provider, modelId: nextModel.id });
+                              }}
+                            >
+                              {provider}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="form-grid form-grid-model">
+                        <div className="field field-wide"><label htmlFor={`model-${line.id}`}>Current model</label><select id={`model-${line.id}`} value={line.modelId} onChange={(event) => handleModelChange(line, event.target.value)}>{MODEL_CATALOG.filter((model) => model.provider === line.provider).map((model) => <option key={model.id} value={model.id}>{model.name}</option>)}</select></div>
+                      </div>
+
+                      <div className="form-grid form-grid-numbers">
+                        <div className="field">
+                          <label htmlFor={`requests-${line.id}`}>Requests / month</label>
+                          <input id={`requests-${line.id}`} type="number" min="1" step="1" value={line.requestsPerMonth} onChange={(event) => updateLine(line.id, { requestsPerMonth: Math.max(1, Number(event.target.value) || 1) })} />
+                          <div className="chip-row">
+                            {REQUEST_PRESETS.map((p) => (
+                              <button key={p.label} type="button" className={`chip-button chip-mini ${line.requestsPerMonth === p.value ? "is-active" : ""}`} onClick={() => updateLine(line.id, { requestsPerMonth: p.value })}>{p.label}</button>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="field">
+                          <label htmlFor={`input-${line.id}`}>Input tokens / request</label>
+                          <input id={`input-${line.id}`} type="number" min="1" step="1" value={line.inputTokens} onChange={(event) => updateLine(line.id, { inputTokens: Math.max(1, Number(event.target.value) || 1) })} />
+                          <div className="chip-row">
+                            {INPUT_TOKEN_PRESETS.map((p) => (
+                              <button key={p.label} type="button" className={`chip-button chip-mini ${line.inputTokens === p.value ? "is-active" : ""}`} onClick={() => updateLine(line.id, { inputTokens: p.value })}>{p.label}</button>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="field"><label htmlFor={`output-${line.id}`}>Output tokens / request</label><input id={`output-${line.id}`} type="number" min="1" step="1" value={line.outputTokens} onChange={(event) => updateLine(line.id, { outputTokens: Math.max(1, Number(event.target.value) || 1) })} /></div>
+                      </div>
+
+                      <div className="field">
+                        <label>Task type</label>
+                        <div className="pill-group" role="group" aria-label="Task type">
+                          {TASKS.map((task) => (
+                            <button
+                              key={task.value}
+                              type="button"
+                              className={`pill-option ${line.taskType === task.value ? "is-active" : ""}`}
+                              onClick={() => updateLine(line.id, { taskType: task.value })}
+                            >
+                              {task.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="field">
+                        <label>Quality requirement</label>
+                        <div className="pill-group pill-group-3" role="group" aria-label="Quality requirement">
+                          {QUALITY_OPTIONS.map((opt) => (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              className={`pill-option ${line.qualityRequirement === opt.value ? "is-active" : ""}`}
+                              onClick={() => updateLine(line.id, { qualityRequirement: opt.value })}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="range-grid">
+                        <div className="range-field">
+                          <div className="range-label"><label htmlFor={`prefix-${line.id}`}>Repeated input prefix</label><strong>{prefixPct}%</strong></div>
+                          <div className="slider-wrap">
+                            <span className="slider-tooltip" style={{ left: `${prefixPct}%` }}>{prefixPct}%</span>
+                            <input id={`prefix-${line.id}`} className="custom-slider" type="range" min="0" max="100" step="5" value={prefixPct} onChange={(event) => updateLine(line.id, { repeatedPrefixShare: Number(event.target.value) / 100 })} />
+                            <div className="slider-ticks" aria-hidden="true"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
+                          </div>
+                          <small>System prompt or shared context repeated across requests.</small>
+                        </div>
+                        <div className="range-field">
+                          <div className="range-label"><label htmlFor={`batch-${line.id}`}>Can wait up to 24 hours</label><strong>{batchPct}%</strong></div>
+                          <div className="slider-wrap">
+                            <span className="slider-tooltip" style={{ left: `${batchPct}%` }}>{batchPct}%</span>
+                            <input id={`batch-${line.id}`} className="custom-slider" type="range" min="0" max="100" step="5" value={batchPct} onChange={(event) => updateLine(line.id, { batchEligibleShare: Number(event.target.value) / 100 })} />
+                            <div className="slider-ticks" aria-hidden="true"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
+                          </div>
+                          <small>Traffic that can be sent through an eligible batch API.</small>
+                        </div>
+                      </div>
+                      {line.inferredFields && line.inferredFields.length > 0 && <p className="inferred-note">AI-inferred fields: {line.inferredFields.join(", ")}. Review and edit them before calculating.</p>}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
 
             <div className="calculate-row">
               <div><strong>{totalRequests.toLocaleString("en-US")}</strong><span>monthly requests across all lines</span></div>
@@ -489,39 +712,36 @@ export default function OptimizerApp() {
         </section>
       )}
 
-      <section className="faq-section reveal" id="faq">
-        <div>
-          <p className="eyebrow">FREQUENTLY ASKED</p>
-          <h2>How the numbers are built.</h2>
+      <section className="bottom-cta-band reveal">
+        <div className="hero-geo-bg" aria-hidden="true" />
+        <div className="bottom-cta-inner">
+          <p className="eyebrow">READY FOR CLARITY?</p>
+          <h2>Ready to audit your LLM spend?</h2>
+          <p>Run a deterministic breakdown in under a minute—no account required.</p>
+          <Magnetic>
+            <a href="#builder" className="button button-dark button-large">Run an estimate</a>
+          </Magnetic>
         </div>
-        <FaqAccordion
-          items={[
-            {
-              q: "Does the cost calculator use an LLM?",
-              a: "No. Every cost calculation, caching discount, batch discount, and routing estimate is deterministic TypeScript maths using published provider rate cards."
-            },
-            {
-              q: "Are my prompts or API keys sent anywhere?",
-              a: "No API keys are requested or stored. Plain-English intake is optional, and your workload lines stay in your browser unless you explicitly create a public report link."
-            },
-            {
-              q: "How accurate are the quality tier recommendations?",
-              a: "Quality tiers are screening heuristics based on provider documentation and public benchmarks. Always validate a candidate model on your own evaluation set before switching production traffic."
-            },
-            {
-              q: "What is included in committed capacity?",
-              a: "When monthly savings exceed $1,000, the estimate surfaces a 20% committed-capacity assumption as an illustrative benchmark to confirm directly with providers or Meterline."
-            }
-          ]}
-        />
       </section>
 
-      <section className="pricing-notes-section reveal" id="pricing-notes-start">
-        <div><p className="eyebrow">PRICE COVERAGE</p><h2>Six providers. One comparable view.</h2><p>Prices are loaded from provider rate cards and model documentation. The catalog contains 19 priced model or mode options across six providers.</p></div>
-        <div className="provider-list">{PROVIDERS.map((provider) => <span key={provider}>{provider}</span>)}</div>
-      </section>
-
-      <footer className="site-footer"><a className="wordmark" href="#top">meterline<span>.</span></a><span>Illustrative optimisation estimates. Verify current prices and model quality before deployment.</span><a href="#builder">Run another estimate</a></footer>
+      <footer className="site-footer site-footer-rich">
+        <div className="footer-brand">
+          <a className="wordmark" href="#top">meterline<span>.</span></a>
+          <p>Illustrative optimisation estimates. Verify current prices and model quality before deployment.</p>
+        </div>
+        <div className="footer-col">
+          <span className="footer-heading">Navigation</span>
+          <a href="#levers">Strategic levers</a>
+          <a href="#builder">Workload builder</a>
+          <a href="#distinction">Why Meterline</a>
+          <a href="#faq">FAQ</a>
+        </div>
+        <div className="footer-col">
+          <span className="footer-heading">Coverage</span>
+          <a href="#pricing-notes-start">Pricing notes</a>
+          <a href="#builder">Run another estimate</a>
+        </div>
+      </footer>
     </main>
   );
 }
