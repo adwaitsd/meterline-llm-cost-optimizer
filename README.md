@@ -14,9 +14,11 @@ The application source is complete, but browser screenshots have not yet been ca
 2. `docs/screenshots/02-results.png` — results metrics, lever contribution and model comparison.
 3. `docs/screenshots/03-public-report.png` — the public shareable report page.
 
-### Demo video
+### Live deployment
+- **Deployed URL:** https://meterline-llm-cost-optimizer-m452.vercel.app/
 
-**Pending:** record a 2–3 minute walkthrough showing manual entry, AI intake (when configured), recalculation, report sharing and lead capture. Add the public video URL here before submission.
+### Demo video
+- **Walkthrough recording:** [docs/demo-walkthrough.mp4](docs/demo-walkthrough.mp4)
 
 ## Quick start
 
